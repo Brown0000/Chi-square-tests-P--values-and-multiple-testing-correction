@@ -27,10 +27,11 @@ error rate that arises from performing many simultaneous tests.
 ## 1. Load the Data
 ```{r load-data}
 # Load the mouse backcross data
-mouse <- read.csv("C:/Users/HP/OneDrive/Documents-BROWN/Github Projects/FIT 678 - Genetic Data Analysis for Plant Breeding/Week3_Handson/mouse 1.csv", header = TRUE)
+mouse <- read.csv("data/mouse 1.csv", header = TRUE)
+
 
 # Load the maize F2 data
-maize <- read.csv("C:/Users/HP/OneDrive/Documents-BROWN/Github Projects/FIT 678 - Genetic Data Analysis for Plant Breeding/Week3_Handson/maize.csv", header = TRUE)
+maize <- read.csv("data/maize.csv", header = TRUE)
 
 # Quick overview of dimensions
 cat("Mouse dataset: ", nrow(mouse), "individuals,", ncol(mouse) - 2, "markers\n")
