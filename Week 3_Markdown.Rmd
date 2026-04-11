@@ -1,0 +1,287 @@
+---
+title: "Chi-square tests for genetic segregation Distortion"
+author: "Brown Yomi Wilson"
+date: "`r Sys.Date()`"
+output: html_document
+---
+
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+```
+
+## Overview
+
+This analysis performs chi-square goodness-of-fit tests to check whether
+molecular markers in two mapping populations follow the expected Mendelian
+segregation ratios:
+
+- **Mouse data**: Backcross (BC) population → expected ratio **1:1** (genotypes 0 and 1)
+- **Maize data**: F2 population → expected ratio **1:2:1** (genotypes 0, 1, and 2)
+
+We then apply **Bonferroni correction** to account for the inflated Type I
+error rate that arises from performing many simultaneous tests.
+
+---
+
+## 1. Load the Data
+```{r load-data}
+# Load the mouse backcross data
+mouse <- read.csv("C:/Users/HP/OneDrive/Documents-BROWN/Github Projects/FIT 678 - Genetic Data Analysis for Plant Breeding/Week3_Handson/mouse 1.csv", header = TRUE)
+
+# Load the maize F2 data
+maize <- read.csv("C:/Users/HP/OneDrive/Documents-BROWN/Github Projects/FIT 678 - Genetic Data Analysis for Plant Breeding/Week3_Handson/maize.csv", header = TRUE)
+
+# Quick overview of dimensions
+cat("Mouse dataset: ", nrow(mouse), "individuals,", ncol(mouse) - 2, "markers\n")
+cat("Maize dataset: ", nrow(maize), "individuals,", ncol(maize) - 2, "markers\n")
+```
+
+---
+
+## 2. Mouse Data – Backcross (BC) Population
+
+### 2.1 Isolate the Genotype Columns
+```{r mouse-geno}
+# The first column is individual IDs and the last column is body weight (BW).
+# Columns 2 through 15 are the marker genotypes.
+mouse_geno <- mouse[, 2:(ncol(mouse) - 1)]
+
+# Confirm structure: should be 103 individuals x 14 markers
+dim(mouse_geno)
+
+# Preview the first few rows and columns
+head(mouse_geno[, 1:5])
+```
+
+### 2.2 Verify Expected Genotype Classes
+```{r mouse-classes}
+# In a BC population, we expect only two genotype classes: 0 (aa) and 1 (Aa)
+# Check unique values across all markers to confirm
+unique(unlist(mouse_geno))
+```
+
+### 2.3 Chi-Square Tests – 1:1 Segregation
+```{r mouse-chisq}
+# Number of markers
+M_mouse <- ncol(mouse_geno)
+
+# Number of individuals
+N_mouse <- nrow(mouse_geno)
+
+cat("Number of markers (mouse):", M_mouse, "\n")
+cat("Number of individuals (mouse):", N_mouse, "\n")
+
+# Expected proportions under a 1:1 ratio (BC population)
+exp_bc <- c(0.5, 0.5)
+
+# Initialise a vector to store p-values
+pval_mouse <- numeric(M_mouse)
+
+# Loop over each marker and run a chi-square goodness-of-fit test
+for (m in 1:M_mouse) {
+  # Count observed genotype frequencies for marker m
+  obs <- table(factor(mouse_geno[, m], levels = c(0, 1)))
+  
+  # Run chi-square test against 1:1 expected proportions
+  pval_mouse[m] <- chisq.test(x = obs, p = exp_bc)$p.value
+}
+
+# Label the p-values with marker names
+names(pval_mouse) <- colnames(mouse_geno)
+
+# Display all p-values
+round(pval_mouse, 4)
+```
+
+### 2.4 How Many Markers Fail at α = 0.05?
+```{r mouse-raw-sig}
+# Count markers with p-value < 0.05 (before any correction)
+cat("Markers significant at alpha = 0.05 (uncorrected):\n")
+table(pval_mouse < 0.05)
+```
+
+### 2.5 Bonferroni Correction
+```{r mouse-bonferroni}
+# Bonferroni-corrected significance threshold:
+# alpha* = alpha / M  (divide by number of tests)
+alpha      <- 0.05
+alpha_star_mouse <- alpha / M_mouse
+
+cat("Bonferroni-corrected threshold (alpha*) for mouse:", 
+    format(alpha_star_mouse, scientific = TRUE), "\n")
+
+# Count markers still significant after Bonferroni correction
+cat("Markers significant after Bonferroni correction:\n")
+table(pval_mouse < alpha_star_mouse)
+```
+
+### 2.6 Visualise P-values (Mouse)
+```{r mouse-plot, fig.cap="Ordered p-values for mouse BC markers. Red line = uncorrected alpha; blue line = Bonferroni-corrected alpha*."}
+plot(
+  sort(pval_mouse),
+  main  = "Mouse BC – Ordered P-values",
+  xlab  = "Index (sorted)",
+  ylab  = "P-value",
+  pch   = 16,
+  cex   = 0.7
+)
+
+# Uncorrected threshold
+abline(h = alpha, col = "red", lwd = 2)
+
+# Bonferroni-corrected threshold
+abline(h = alpha_star_mouse, col = "blue", lwd = 2, lty = 2)
+
+legend(
+  "topleft",
+  legend = c(
+    paste0("alpha = ", alpha),
+    paste0("alpha* = alpha/M = ", round(alpha_star_mouse, 6))
+  ),
+  col    = c("red", "blue"),
+  lty    = c(1, 2),
+  lwd    = 2
+)
+```
+
+---
+
+## 3. Maize Data – F2 Population
+
+### 3.1 Isolate the Genotype Columns
+```{r maize-geno}
+# The first column is individual IDs and the last column is grain yield (GY).
+# Columns 2 through 13 are the marker genotypes.
+maize_geno <- maize[, 2:(ncol(maize) - 1)]
+
+# Confirm structure: should be 171 individuals x 12 markers
+dim(maize_geno)
+
+# Preview
+head(maize_geno[, 1:5])
+```
+
+### 3.2 Verify Expected Genotype Classes
+```{r maize-classes}
+# In an F2 population we expect three classes: 0 (aa), 1 (Aa), 2 (AA)
+# Expected ratio: 1:2:1
+unique(unlist(maize_geno))
+```
+
+### 3.3 Chi-Square Tests – 1:2:1 Segregation
+```{r maize-chisq}
+# Number of markers
+M_maize <- ncol(maize_geno)
+
+# Number of individuals
+N_maize <- nrow(maize_geno)
+
+cat("Number of markers (maize):", M_maize, "\n")
+cat("Number of individuals (maize):", N_maize, "\n")
+
+# Expected proportions under a 1:2:1 ratio (F2 population)
+# Classes: 0 (aa) = 1/4, 1 (Aa) = 2/4, 2 (AA) = 1/4
+exp_f2 <- c(1/4, 2/4, 1/4)
+
+# Initialise a vector to store p-values
+pval_maize <- numeric(M_maize)
+
+# Loop over each marker and run a chi-square goodness-of-fit test
+for (m in 1:M_maize) {
+  # Count observed genotype frequencies; include all three levels explicitly
+  obs <- table(factor(maize_geno[, m], levels = c(0, 1, 2)))
+  
+  # Run chi-square test against 1:2:1 expected proportions
+  pval_maize[m] <- chisq.test(x = obs, p = exp_f2)$p.value
+}
+
+# Label the p-values with marker names
+names(pval_maize) <- colnames(maize_geno)
+
+# Display all p-values
+round(pval_maize, 4)
+```
+
+### 3.4 How Many Markers Fail at α = 0.05?
+```{r maize-raw-sig}
+cat("Markers significant at alpha = 0.05 (uncorrected):\n")
+table(pval_maize < 0.05)
+```
+
+### 3.5 Bonferroni Correction
+```{r maize-bonferroni}
+alpha_star_maize <- alpha / M_maize
+
+cat("Bonferroni-corrected threshold (alpha*) for maize:", 
+    format(alpha_star_maize, scientific = TRUE), "\n")
+
+cat("Markers significant after Bonferroni correction:\n")
+table(pval_maize < alpha_star_maize)
+```
+
+### 3.6 Visualise P-values (Maize)
+```{r maize-plot, fig.cap="Ordered p-values for maize F2 markers. Red line = uncorrected alpha; blue line = Bonferroni-corrected alpha*."}
+plot(
+  sort(pval_maize),
+  main  = "Maize F2 – Ordered P-values",
+  xlab  = "Index (sorted)",
+  ylab  = "P-value",
+  pch   = 16,
+  cex   = 0.9
+)
+
+abline(h = alpha, col = "red", lwd = 2)
+abline(h = alpha_star_maize, col = "blue", lwd = 2, lty = 2)
+
+legend(
+  "topleft",
+  legend = c(
+    paste0("alpha = ", alpha),
+    paste0("alpha* = alpha/M = ", round(alpha_star_maize, 6))
+  ),
+  col    = c("red", "blue"),
+  lty    = c(1, 2),
+  lwd    = 2
+)
+```
+
+---
+
+## 4. Summary
+```{r summary-table}
+# Build a tidy summary table for both populations
+summary_df <- data.frame(
+  Population      = c("Mouse (BC)", "Maize (F2)"),
+  Expected_Ratio  = c("1:1", "1:2:1"),
+  N_Individuals   = c(N_mouse, N_maize),
+  N_Markers       = c(M_mouse, M_maize),
+  Alpha_corrected = c(alpha_star_mouse, alpha_star_maize),
+  Sig_uncorrected = c(sum(pval_mouse < alpha), sum(pval_maize < alpha)),
+  Sig_Bonferroni  = c(sum(pval_mouse < alpha_star_mouse),
+                      sum(pval_maize < alpha_star_maize))
+)
+
+knitr::kable(
+  summary_df,
+  digits  = 6,
+  caption = "Chi-square test results before and after Bonferroni correction"
+)
+```
+
+##Interpretation:
+
+- **Uncorrected**: Some markers appear to deviate from the expected ratio,
+  but this is partly because running many tests inflates the chance of a
+  false positive (Type I error) by pure chance.
+
+- **After Bonferroni correction**: The significance threshold is divided by
+  the total number of tests (`alpha* = 0.05 / M`). Any marker still
+  significant after this stricter threshold is a stronger candidate for
+  true **segregation distortion**.
+```
+
+
+
+## R Markdown
+
